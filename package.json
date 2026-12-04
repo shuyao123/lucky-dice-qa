@@ -1,0 +1,13 @@
+{
+  "name": "lucky-dice-qa",
+  "version": "1.0.0",
+  "description": "幸運猜大小 (Lucky Dice) 小遊戲與 QA 測試工程師作品集範例",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/game.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

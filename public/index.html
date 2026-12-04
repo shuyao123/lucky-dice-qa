@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>幸運猜大小 Lucky Dice — QA 測試範例</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>🎲 幸運猜大小 <span class="badge">QA Portfolio</span></h1>
+        <p class="subtitle">賠率 2 倍（含本金）｜單筆限額 10 ～ 10,000 元｜後端校驗＋冪等鎖</p>
+      </div>
+      <div class="balance-card">
+        <span class="balance-label">目前餘額</span>
+        <span id="balanceDisplay" class="balance-value">--</span>
+        <button id="syncBtn" class="btn-ghost" title="從後端重新同步餘額與紀錄">🔄 同步狀態</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- 遊戲主區域 -->
+      <section class="card game-panel">
+        <div class="dice-stage">
+          <div id="diceFace" class="dice">?</div>
+          <div id="resultBanner" class="result-banner neutral">
+            選擇「大」或「小」並輸入下注金額開始遊戲
+          </div>
+        </div>
+
+        <div class="bet-options">
+          <button id="btnSmall" class="bet-choice active" data-type="small">
+            <span class="choice-title">押小</span>
+            <span class="choice-desc">1 – 3 點（2x）</span>
+          </button>
+          <button id="btnBig" class="bet-choice" data-type="big">
+            <span class="choice-title">押大</span>
+            <span class="choice-desc">4 – 6 點（2x）</span>
+          </button>
+        </div>
+
+        <div class="amount-section">
+          <label for="betAmount">下注金額（元）</label>
+          <div class="amount-input-row">
+            <input id="betAmount" type="number" min="10" max="10000" step="1" value="100" placeholder="10 ~ 10000" />
+            <div class="quick-chips">
+              <button type="button" class="chip" data-action="set" data-val="10">最低 10</button>
+              <button type="button" class="chip" data-action="add" data-val="100">+100</button>
+              <button type="button" class="chip" data-action="add" data-val="500">+500</button>
+              <button type="button" class="chip" data-action="allin">All-in</button>
+            </div>
+          </div>
+          <p id="validationMsg" class="validation-msg"></p>
+        </div>
+
+        <div class="action-row">
+          <button id="rollBtn" class="btn-primary">開始擲骰</button>
+          <button id="resetBtn" class="btn-secondary">重置餘額 (1,000)</button>
+        </div>
+
+        <div class="history-section">
+          <div class="section-header">
+            <h2>遊戲紀錄</h2>
+            <span id="roundCount" class="muted">共 0 局</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>局數</th>
+                  <th>押注</th>
+                  <th>金額</th>
+                  <th>骰子</th>
+                  <th>結果</th>
+                  <th>結餘</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody">
+                <tr><td colspan="6" class="empty-row">尚無遊戲紀錄</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- QA 測試模擬面板 -->
+      <aside class="card qa-panel">
+        <h2>🧪 QA 測試模擬面板</h2>
+        <p class="qa-desc">面試展示用：可在不開 Postman 的情況下，直接模擬網路異常、繞過前端驗證與併發連點。</p>
+
+        <div class="qa-group">
+          <h3>1. 網路與伺服器異常模擬</h3>
+          <label class="toggle-row">
+            <input type="checkbox" id="simDelay" />
+            <span>延遲 2,000 ms（可趁請求中途按 F5 測狀態一致）</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="sim500" />
+            <span>模擬後端回傳 500 錯誤（驗證不扣款）</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="simOffline" />
+            <span>模擬前端離線狀態（驗證不預扣餘額）</span>
+          </label>
+        </div>
+
+        <div class="qa-group">
+          <h3>2. 快速設定邊界餘額</h3>
+          <div class="qa-btn-grid">
+            <button type="button" class="btn-qa" data-reset-bal="0">餘額 0</button>
+            <button type="button" class="btn-qa" data-reset-bal="9">餘額 9</button>
+            <button type="button" class="btn-qa" data-reset-bal="100">餘額 100</button>
+            <button type="button" class="btn-qa" data-reset-bal="20000">餘額 20,000</button>
+          </div>
+        </div>
+
+        <div class="qa-group">
+          <h3>3. 一鍵觸發進階 QA 情境</h3>
+          <div class="qa-stack">
+            <button type="button" id="qaBypassBtn" class="btn-qa warn">
+              🛡️ 繞過前端送出非法金額 (-100)
+            </button>
+            <button type="button" id="qaSameKeyBtn" class="btn-qa info">
+              🔁 併發 5 筆相同 Idempotency Key
+            </button>
+            <button type="button" id="qaRaceBtn" class="btn-qa danger">
+              ⚡ 餘額 100 併發 5 筆 100 元下注 (Race Condition)
+            </button>
+          </div>
+        </div>
+
+        <div class="qa-group">
+          <div class="section-header">
+            <h3>QA 請求日誌</h3>
+            <button type="button" id="clearLogBtn" class="btn-ghost-sm">清除</button>
+          </div>
+          <pre id="qaLog" class="qa-log">準備就緒，點擊上方按鈕或開始遊戲以檢視 API 互動紀錄...</pre>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
