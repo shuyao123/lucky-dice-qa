@@ -5,9 +5,11 @@ const state = {
   betType: 'small',
   isSubmitting: false,
   pendingIdempotencyKey: null,
+  useMockBackend: false,
 };
 
 const el = {
+  modeBadge: document.getElementById('modeBadge'),
   balanceDisplay: document.getElementById('balanceDisplay'),
   syncBtn: document.getElementById('syncBtn'),
   diceFace: document.getElementById('diceFace'),
@@ -79,9 +81,49 @@ function renderState(data) {
     .join('');
 }
 
-async function fetchState(silent = false) {
+async function apiRequest(url, options = {}) {
+  if (state.useMockBackend && window.MockLuckyDiceServer) {
+    return window.MockLuckyDiceServer.handleRequest(url, options);
+  }
+  return fetch(url, options);
+}
+
+async function detectBackendMode() {
+  if (window.location.protocol === 'file:') {
+    enableMockMode();
+    return;
+  }
   try {
     const res = await fetch('/api/state', { cache: 'no-store' });
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      enableMockMode();
+      return;
+    }
+    const json = await res.json();
+    if (json && json.ok) {
+      renderState(json.data);
+      return;
+    }
+    enableMockMode();
+  } catch {
+    enableMockMode();
+  }
+}
+
+function enableMockMode() {
+  state.useMockBackend = true;
+  if (el.modeBadge) {
+    el.modeBadge.textContent = '靜態展示模式 (Mock Backend)';
+    el.modeBadge.style.display = 'inline-block';
+  }
+  appendLog('模式切換', '偵測到純靜態環境（如 GitHub Pages），已自動啟用瀏覽器端同邏輯模擬後端（支援冪等、併發鎖與 localStorage 持久化）。');
+  fetchState(true);
+}
+
+async function fetchState(silent = false) {
+  try {
+    const res = await apiRequest('/api/state', { cache: 'no-store' });
     const json = await res.json();
     if (json.ok) {
       renderState(json.data);
@@ -150,7 +192,7 @@ async function handleRoll() {
   setBanner('下注請求處理中...', 'neutral');
 
   try {
-    const res = await fetch('/api/bet', {
+    const res = await apiRequest('/api/bet', {
       method: 'POST',
       headers: buildSimHeaders(),
       body: JSON.stringify({
@@ -202,7 +244,7 @@ async function handleRoll() {
 }
 
 async function resetBalance(amount = 1000) {
-  const res = await fetch('/api/reset', {
+  const res = await apiRequest('/api/reset', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ balance: amount }),
@@ -263,7 +305,7 @@ document.querySelectorAll('[data-reset-bal]').forEach((btn) => {
 });
 
 el.qaBypassBtn.addEventListener('click', async () => {
-  const res = await fetch('/api/bet', {
+  const res = await apiRequest('/api/bet', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ betType: 'big', amount: -100, idempotencyKey: generateKey() }),
@@ -276,7 +318,7 @@ el.qaBypassBtn.addEventListener('click', async () => {
 el.qaSameKeyBtn.addEventListener('click', async () => {
   const sharedKey = generateKey();
   const requests = Array.from({ length: 5 }, () =>
-    fetch('/api/bet', {
+    apiRequest('/api/bet', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ betType: 'big', amount: 100, idempotencyKey: sharedKey }),
@@ -298,7 +340,7 @@ el.qaSameKeyBtn.addEventListener('click', async () => {
 el.qaRaceBtn.addEventListener('click', async () => {
   await resetBalance(100);
   const requests = Array.from({ length: 5 }, () =>
-    fetch('/api/bet', {
+    apiRequest('/api/bet', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-simulate-delay': '150' },
       body: JSON.stringify({ betType: 'big', amount: 100, idempotencyKey: generateKey() }),
@@ -316,5 +358,5 @@ el.qaRaceBtn.addEventListener('click', async () => {
   setBanner(`併發 5 筆完成：僅 ${succeeded} 筆成功、${rejected} 筆被擋下，餘額 ${state.balance} 元（無負數）`, 'win');
 });
 
-// Initial load
-fetchState(true);
+// Initial load: auto-detect real Node backend vs static GitHub Pages mock backend
+detectBackendMode();
